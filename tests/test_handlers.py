@@ -10,10 +10,11 @@ from telekeeper.handlers import notes
 from telekeeper.storage import NotesStorage
 
 
-def make_message(text: str, user_id: int = 42) -> SimpleNamespace:
+def make_message(text: str, user_id: int = 42, chat_type: str = "private") -> SimpleNamespace:
     return SimpleNamespace(
         text=text,
         from_user=SimpleNamespace(id=user_id),
+        chat=SimpleNamespace(type=chat_type),
         answer=AsyncMock(),
     )
 
@@ -125,7 +126,12 @@ def test_any_text_saves_ordinary_message(tmp_path, monkeypatch) -> None:
     assert storage.list(42) == ["просто мысль"]
 
 
-def test_save_filter_excludes_commands_and_whitespace() -> None:
+def test_save_filter_private_plain_text_only() -> None:
+    """Catch-all сохраняет только обычный текст в личке: без команд,
+    пробелов и без сообщений из групп/каналов."""
     assert notes.SAVE_TEXT_FILTER.resolve(make_message("просто мысль"))
     assert not notes.SAVE_TEXT_FILTER.resolve(make_message("  "))
     assert not notes.SAVE_TEXT_FILTER.resolve(make_message("/foo bar"))
+    assert not notes.SAVE_TEXT_FILTER.resolve(make_message("просто мысль", chat_type="group"))
+    assert not notes.SAVE_TEXT_FILTER.resolve(make_message("просто мысль", chat_type="supergroup"))
+    assert not notes.SAVE_TEXT_FILTER.resolve(make_message("просто мысль", chat_type="channel"))

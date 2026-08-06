@@ -110,8 +110,14 @@ async def on_clear(message: Message) -> None:
     await message.answer(f"🧹 Удалено заметок: {removed}.")
 
 
-# Любой непустой текст без команды сохраняется как заметка.
-SAVE_TEXT_FILTER = F.text.strip() & ~F.text.startswith("/")
+# Любой непустой текст без команды сохраняется как заметка — только в личке.
+# В группах catch-all не срабатывает, иначе каждая реплика участников
+# превращалась бы в заметку.
+SAVE_TEXT_FILTER = (
+    F.text.strip()
+    & ~F.text.startswith("/")
+    & (F.chat.type == "private")
+)
 
 
 @router.message(SAVE_TEXT_FILTER)
