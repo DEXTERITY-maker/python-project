@@ -15,6 +15,7 @@ HELP_TEXT = (
     "Команды:\n"
     "/add <текст> — сохранить заметку\n"
     "/notes — показать все заметки\n"
+    "/search <текст> — найти заметки по тексту\n"
     "/edit <номер> <текст> — изменить заметку\n"
     "/del <номер> — удалить заметку по номеру\n"
     "/clear — стереть все заметки\n"
@@ -52,6 +53,20 @@ async def on_notes(message: Message) -> None:
         return
     lines = [f"{i}. {note}" for i, note in enumerate(notes, start=1)]
     await message.answer("📋 Ваши заметки:\n\n" + "\n".join(lines))
+
+
+@router.message(Command("search"))
+async def on_search(message: Message, command: CommandObject) -> None:
+    query = (command.args or "").strip()
+    if not query:
+        await message.answer("Формат: /search <текст> (что ищем в заметках)")
+        return
+    found = storage.search(message.from_user.id, query)
+    if not found:
+        await message.answer(f"🔍 По запросу «{query}» ничего не найдено.")
+        return
+    lines = [f"{i}. {note}" for i, note in found]
+    await message.answer("🔍 Найдено:\n\n" + "\n".join(lines))
 
 
 @router.message(Command("edit"))

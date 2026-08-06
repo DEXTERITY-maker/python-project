@@ -60,6 +60,34 @@ def test_del_with_invalid_number(tmp_path, monkeypatch) -> None:
     msg.answer.assert_awaited_once()
 
 
+def test_search_uses_command_args(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    monkeypatch.setattr(notes, "storage", storage)
+    storage.add(42, "купить молоко")
+    storage.add(42, "позвонить маме")
+    msg = make_message("/search@SomeBot молоко")
+    run(notes.on_search(msg, CommandObject(command="search", args="молоко", mention="SomeBot")))
+    msg.answer.assert_awaited_once_with("🔍 Найдено:\n\n1. купить молоко")
+
+
+def test_search_empty_query_rejected(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    monkeypatch.setattr(notes, "storage", storage)
+    storage.add(42, "a")
+    msg = make_message("/search")
+    run(notes.on_search(msg, CommandObject(command="search", args=None)))
+    msg.answer.assert_awaited_once()
+
+
+def test_search_no_matches(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    monkeypatch.setattr(notes, "storage", storage)
+    storage.add(42, "купить молоко")
+    msg = make_message("/search хлеб")
+    run(notes.on_search(msg, CommandObject(command="search", args="хлеб")))
+    msg.answer.assert_awaited_once_with("🔍 По запросу «хлеб» ничего не найдено.")
+
+
 def test_edit_uses_command_args(tmp_path, monkeypatch) -> None:
     storage = NotesStorage(tmp_path / "notes.json")
     monkeypatch.setattr(notes, "storage", storage)

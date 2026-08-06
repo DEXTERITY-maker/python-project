@@ -20,6 +20,31 @@ def test_notes_are_per_user(tmp_path: Path) -> None:
     assert storage.list(2) == ["две"]
 
 
+def test_search_by_substring(tmp_path: Path) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    storage.add(42, "купить молоко")
+    storage.add(42, "позвонить маме")
+    storage.add(42, "молоко для кота")
+    assert storage.search(42, "молоко") == [(1, "купить молоко"), (3, "молоко для кота")]
+    assert storage.search(42, "хлеб") == []
+
+
+def test_search_is_case_insensitive_and_per_user(tmp_path: Path) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    storage.add(1, "Мама мыла раму")
+    storage.add(2, "папа мыл пол")
+    assert storage.search(1, "мама") == [(1, "Мама мыла раму")]
+    assert storage.search(1, "папа") == []
+    assert storage.search(2, "папа") == [(1, "папа мыл пол")]
+
+
+def test_search_empty_query_returns_nothing(tmp_path: Path) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    storage.add(42, "a")
+    assert storage.search(42, "") == []
+    assert storage.search(42, "   ") == []
+
+
 def test_edit_by_number(tmp_path: Path) -> None:
     storage = NotesStorage(tmp_path / "notes.json")
     storage.add(42, "a")
