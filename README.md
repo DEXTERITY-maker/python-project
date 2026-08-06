@@ -1,6 +1,6 @@
 # telekeeper 📝
 
-[![Версия](https://img.shields.io/badge/версия-v0.0.8-2ea44f)](https://github.com/DEXTERITY-maker/python-project/releases)
+[![Версия](https://img.shields.io/badge/версия-v0.0.9-2ea44f)](https://github.com/DEXTERITY-maker/python-project/releases)
 
 Telegram-бот-хранитель заметок: сохраняйте мысли, списки и задачи прямо в чате.
 
@@ -62,6 +62,12 @@ tests/              # тесты хранилища
 ```bash
 pytest
 ```
+
+## Что нового в v0.0.9
+
+- 🐛 Исправлено: catch-all больше не сохраняет сообщения из групп — обычный текст
+  становится заметкой только в личке; реплики участников в группах не сыпятся в заметки
+- ⚙️ CI: pytest на Python 3.10–3.13 при каждом push/PR (GitHub Actions)
 
 ## Что нового в v0.0.8
 
