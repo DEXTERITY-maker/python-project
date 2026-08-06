@@ -135,3 +135,46 @@ def test_save_filter_private_plain_text_only() -> None:
     assert not notes.SAVE_TEXT_FILTER.resolve(make_message("просто мысль", chat_type="group"))
     assert not notes.SAVE_TEXT_FILTER.resolve(make_message("просто мысль", chat_type="supergroup"))
     assert not notes.SAVE_TEXT_FILTER.resolve(make_message("просто мысль", chat_type="channel"))
+
+
+def test_notes_long_list_split_into_chunks(tmp_path, monkeypatch) -> None:
+    """Длинный список разбивается на несколько сообщений ≤4000 символов
+    (лимит Telegram — 4096, иначе API вернёт 400)."""
+    storage = NotesStorage(tmp_path / "notes.db")
+    monkeypatch.setattr(notes, "storage", storage)
+    for i in range(6):
+        storage.add(42, f"заметка {i} " + "x" * 900)
+    msg = make_message("/notes")
+    run(notes.on_notes(msg))
+    answers = [call.args[0] for call in msg.answer.await_args_list]
+    assert len(answers) > 1
+    assert answers[0].startswith("📋 Ваши заметки:\n\n")
+    for text in answers:
+        assert len(text) <= 4000
+
+
+def test_add_too_long_rejected(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.db")
+    monkeypatch.setattr(notes, "storage", storage)
+    msg = make_message("/add")
+    run(notes.on_add(msg, CommandObject(command="add", args="x" * (notes.MAX_NOTE_LENGTH + 1))))
+    assert storage.list(42) == []
+    msg.answer.assert_awaited_once()
+
+
+def test_any_text_too_long_rejected(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.db")
+    monkeypatch.setattr(notes, "storage", storage)
+    msg = make_message("x" * (notes.MAX_NOTE_LENGTH + 1))
+    run(notes.on_any_text(msg))
+    assert storage.list(42) == []
+    msg.answer.assert_awaited_once()
+
+
+def test_import_without_token_does_not_create_storage(monkeypatch) -> None:
+    """Импорт notes.py без BOT_TOKEN не падает: storage создаётся лениво."""
+    import importlib
+
+    monkeypatch.delenv("BOT_TOKEN", raising=False)
+    importlib.reload(notes)
+    assert notes.storage is None

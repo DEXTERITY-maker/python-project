@@ -8,7 +8,21 @@ from telekeeper.config import get_settings
 from telekeeper.storage import NotesStorage
 
 router = Router()
-storage = NotesStorage(get_settings().storage_file)
+
+# Максимальная длина заметки: слишком длинные не влезут в ответ /notes
+# без риска упереться в лимит Telegram (4096 символов на сообщение).
+MAX_NOTE_LENGTH = 2000
+
+# Хранилище инициализируется лениво: модуль можно импортировать без BOT_TOKEN
+# (утилиты, тесты) — файл хранилища создаётся при первом обращении.
+storage: NotesStorage | None = None
+
+
+def _get_storage() -> NotesStorage:
+    global storage
+    if storage is None:
+        storage = NotesStorage(get_settings().storage_file)
+    return storage
 
 HELP_TEXT = (
     "Я telekeeper — твой личный хранитель заметок в Telegram 📝\n\n"
@@ -41,18 +55,41 @@ async def on_add(message: Message, command: CommandObject) -> None:
     if not text:
         await message.answer("Пустая заметка. Формат: /add <текст>")
         return
-    number = storage.add(message.from_user.id, text)
+    if len(text) > MAX_NOTE_LENGTH:
+        await message.answer(f"⚠️ Слишком длинная заметка — максимум {MAX_NOTE_LENGTH} символов.")
+        return
+    number = _get_storage().add(message.from_user.id, text)
     await message.answer(f"✅ Заметка №{number} сохранена.")
+
+
+def _chunk_lines(lines: list[str], limit: int = 4000) -> list[str]:
+    """Делит строки на куски ≤limit символов (запас под лимит Telegram 4096)."""
+    chunks: list[str] = []
+    current: list[str] = []
+    current_len = 0
+    for line in lines:
+        line_len = len(line) + 1  # перевод строки
+        if current and current_len + line_len > limit:
+            chunks.append("\n".join(current))
+            current, current_len = [], 0
+        current.append(line)
+        current_len += line_len
+    if current:
+        chunks.append("\n".join(current))
+    return chunks
 
 
 @router.message(Command("notes"))
 async def on_notes(message: Message) -> None:
-    notes = storage.list(message.from_user.id)
+    notes = _get_storage().list(message.from_user.id)
     if not notes:
         await message.answer("Заметок пока нет. Добавьте первую: /add <текст>")
         return
     lines = [f"{i}. {note}" for i, note in enumerate(notes, start=1)]
-    await message.answer("📋 Ваши заметки:\n\n" + "\n".join(lines))
+    chunks = _chunk_lines(lines)
+    await message.answer("📋 Ваши заметки:\n\n" + chunks[0])
+    for chunk in chunks[1:]:
+        await message.answer(chunk)
 
 
 @router.message(Command("search"))
@@ -61,7 +98,7 @@ async def on_search(message: Message, command: CommandObject) -> None:
     if not query:
         await message.answer("Формат: /search <текст> (что ищем в заметках)")
         return
-    found = storage.search(message.from_user.id, query)
+    found = _get_storage().search(message.from_user.id, query)
     if not found:
         await message.answer(f"🔍 По запросу «{query}» ничего не найдено.")
         return
@@ -84,7 +121,7 @@ async def on_edit(message: Message, command: CommandObject) -> None:
     if not new_text:
         await message.answer("Формат: /edit <номер> <новый текст> (номер из списка /notes)")
         return
-    if storage.edit(message.from_user.id, index, new_text):
+    if _get_storage().edit(message.from_user.id, index, new_text):
         await message.answer(f"✏️ Заметка №{index} обновлена.")
     else:
         await message.answer("Такого номера нет. Проверьте список: /notes")
@@ -98,7 +135,7 @@ async def on_delete(message: Message, command: CommandObject) -> None:
     except ValueError:
         await message.answer("Формат: /del <номер> (номер из списка /notes)")
         return
-    if storage.delete(message.from_user.id, index):
+    if _get_storage().delete(message.from_user.id, index):
         await message.answer(f"🗑 Заметка №{index} удалена.")
     else:
         await message.answer("Такого номера нет. Проверьте список: /notes")
@@ -106,7 +143,7 @@ async def on_delete(message: Message, command: CommandObject) -> None:
 
 @router.message(Command("clear"))
 async def on_clear(message: Message) -> None:
-    removed = storage.clear(message.from_user.id)
+    removed = _get_storage().clear(message.from_user.id)
     await message.answer(f"🧹 Удалено заметок: {removed}.")
 
 
@@ -122,6 +159,9 @@ SAVE_TEXT_FILTER = (
 
 @router.message(SAVE_TEXT_FILTER)
 async def on_any_text(message: Message) -> None:
-    """Любой текст без команды сохраняется как заметка."""
-    number = storage.add(message.from_user.id, message.text)
+    """Любой текст без команды сохраняется как заметка — только в личке."""
+    if len(message.text) > MAX_NOTE_LENGTH:
+        await message.answer(f"⚠️ Слишком длинная заметка — максимум {MAX_NOTE_LENGTH} символов.")
+        return
+    number = _get_storage().add(message.from_user.id, message.text)
     await message.answer(f"✅ Сохранил как заметку №{number}. Список: /notes")
