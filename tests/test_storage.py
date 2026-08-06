@@ -20,6 +20,25 @@ def test_notes_are_per_user(tmp_path: Path) -> None:
     assert storage.list(2) == ["две"]
 
 
+def test_edit_by_number(tmp_path: Path) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    storage.add(42, "a")
+    storage.add(42, "b")
+    assert storage.edit(42, 2, "новое") is True
+    assert storage.list(42) == ["a", "новое"]
+    assert storage.edit(42, 5, "x") is False
+    assert storage.list(42) == ["a", "новое"]
+
+
+def test_edit_is_per_user(tmp_path: Path) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    storage.add(1, "одна")
+    storage.add(2, "две")
+    assert storage.edit(1, 1, "изменена") is True
+    assert storage.list(1) == ["изменена"]
+    assert storage.list(2) == ["две"]
+
+
 def test_delete_by_number(tmp_path: Path) -> None:
     storage = NotesStorage(tmp_path / "notes.json")
     storage.add(42, "a")

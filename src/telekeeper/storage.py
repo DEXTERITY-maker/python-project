@@ -57,6 +57,16 @@ class NotesStorage:
         """Возвращает все заметки пользователя в порядке добавления."""
         return self._load().get(str(user_id), [])
 
+    def edit(self, user_id: int, index: int, text: str) -> bool:
+        """Заменяет заметку по 1-based номеру. True, если заметка найдена."""
+        data = self._load()
+        notes = data.get(str(user_id), [])
+        if not 1 <= index <= len(notes):
+            return False
+        notes[index - 1] = text.strip()
+        self._save(data)
+        return True
+
     def delete(self, user_id: int, index: int) -> bool:
         """Удаляет заметку по 1-based номеру. True, если заметка удалена."""
         data = self._load()

@@ -60,6 +60,35 @@ def test_del_with_invalid_number(tmp_path, monkeypatch) -> None:
     msg.answer.assert_awaited_once()
 
 
+def test_edit_uses_command_args(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    monkeypatch.setattr(notes, "storage", storage)
+    storage.add(42, "старый текст")
+    msg = make_message("/edit@SomeBot 1 новый текст")
+    run(notes.on_edit(msg, CommandObject(command="edit", args="1 новый текст", mention="SomeBot")))
+    assert storage.list(42) == ["новый текст"]
+
+
+def test_edit_without_text_rejected(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    monkeypatch.setattr(notes, "storage", storage)
+    storage.add(42, "a")
+    msg = make_message("/edit 1")
+    run(notes.on_edit(msg, CommandObject(command="edit", args="1")))
+    assert storage.list(42) == ["a"]
+    msg.answer.assert_awaited_once()
+
+
+def test_edit_out_of_range(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    monkeypatch.setattr(notes, "storage", storage)
+    storage.add(42, "a")
+    msg = make_message("/edit 9 замена")
+    run(notes.on_edit(msg, CommandObject(command="edit", args="9 замена")))
+    assert storage.list(42) == ["a"]
+    msg.answer.assert_awaited_once()
+
+
 def test_any_text_saves_ordinary_message(tmp_path, monkeypatch) -> None:
     storage = NotesStorage(tmp_path / "notes.json")
     monkeypatch.setattr(notes, "storage", storage)

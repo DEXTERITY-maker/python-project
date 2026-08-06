@@ -15,6 +15,7 @@ HELP_TEXT = (
     "Команды:\n"
     "/add <текст> — сохранить заметку\n"
     "/notes — показать все заметки\n"
+    "/edit <номер> <текст> — изменить заметку\n"
     "/del <номер> — удалить заметку по номеру\n"
     "/clear — стереть все заметки\n"
     "/help — эта справка\n\n"
@@ -51,6 +52,27 @@ async def on_notes(message: Message) -> None:
         return
     lines = [f"{i}. {note}" for i, note in enumerate(notes, start=1)]
     await message.answer("📋 Ваши заметки:\n\n" + "\n".join(lines))
+
+
+@router.message(Command("edit"))
+async def on_edit(message: Message, command: CommandObject) -> None:
+    parts = (command.args or "").strip().split(maxsplit=1)
+    if len(parts) != 2:
+        await message.answer("Формат: /edit <номер> <новый текст> (номер из списка /notes)")
+        return
+    try:
+        index = int(parts[0])
+    except ValueError:
+        await message.answer("Формат: /edit <номер> <новый текст> (номер из списка /notes)")
+        return
+    new_text = parts[1].strip()
+    if not new_text:
+        await message.answer("Формат: /edit <номер> <новый текст> (номер из списка /notes)")
+        return
+    if storage.edit(message.from_user.id, index, new_text):
+        await message.answer(f"✏️ Заметка №{index} обновлена.")
+    else:
+        await message.answer("Такого номера нет. Проверьте список: /notes")
 
 
 @router.message(Command("del"))
