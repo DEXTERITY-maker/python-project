@@ -1,34 +1,22 @@
-# Gradle files
-.gradle/
-build/
+# Виртуальное окружение и кэши Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Local configuration file (sdk path, etc)
-local.properties
+# Секреты и локальные настройки
+.env
 
-# Log/OS Files
-*.log
+# Данные бота (локальное хранилище заметок)
+data/
 
-# Android Studio generated files and folders
-captures/
-.externalNativeBuild/
-.cxx/
-*.aab
-*.apk
-output-metadata.json
-
-# IntelliJ
-*.iml
+# IDE
 .idea/
-misc.xml
-deploymentTargetDropDown.xml
-render.experimental.xml
+.vscode/
+*.iml
 
-# Keystore files
-*.jks
-*.keystore
-
-# Google Services (e.g. APIs or Firebase)
-google-services.json
-
-# Android Profiling
-*.hprof
+# OS
+.DS_Store

@@ -1,0 +1,2 @@
+[console_scripts]
+telekeeper = telekeeper.bot:main

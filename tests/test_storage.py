@@ -1,0 +1,37 @@
+"""Тесты хранилища заметок."""
+
+from pathlib import Path
+
+from telekeeper.storage import NotesStorage
+
+
+def test_add_and_list(tmp_path: Path) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    assert storage.add(42, "купить молоко") == 1
+    assert storage.add(42, "позвонить маме") == 2
+    assert storage.list(42) == ["купить молоко", "позвонить маме"]
+
+
+def test_notes_are_per_user(tmp_path: Path) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    storage.add(1, "одна")
+    storage.add(2, "две")
+    assert storage.list(1) == ["одна"]
+    assert storage.list(2) == ["две"]
+
+
+def test_delete_by_number(tmp_path: Path) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    storage.add(42, "a")
+    storage.add(42, "b")
+    assert storage.delete(42, 1) is True
+    assert storage.list(42) == ["b"]
+    assert storage.delete(42, 5) is False
+
+
+def test_clear(tmp_path: Path) -> None:
+    storage = NotesStorage(tmp_path / "notes.json")
+    storage.add(42, "a")
+    storage.add(42, "b")
+    assert storage.clear(42) == 2
+    assert storage.list(42) == []
