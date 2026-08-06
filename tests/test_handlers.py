@@ -16,6 +16,7 @@ def make_message(text: str, user_id: int = 42, chat_type: str = "private") -> Si
         from_user=SimpleNamespace(id=user_id),
         chat=SimpleNamespace(type=chat_type),
         answer=AsyncMock(),
+        answer_document=AsyncMock(),
     )
 
 
@@ -179,6 +180,39 @@ def test_edit_too_long_rejected(tmp_path, monkeypatch) -> None:
     run(notes.on_edit(msg, CommandObject(command="edit", args=f"1 {'x' * (notes.MAX_NOTE_LENGTH + 1)}")))
     assert storage.list(42) == ["a"]
     msg.answer.assert_awaited_once()
+
+
+def test_export_sends_document(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.db")
+    monkeypatch.setattr(notes, "storage", storage)
+    storage.add(42, "купить молоко")
+    storage.add(42, "позвонить маме")
+    msg = make_message("/export")
+    run(notes.on_export(msg))
+    msg.answer_document.assert_awaited_once()
+    doc = msg.answer_document.await_args.args[0]
+    assert doc.filename == "telekeeper-notes.txt"
+    assert "1. купить молоко".encode() in doc.data
+    assert "2. позвонить маме".encode() in doc.data
+
+
+def test_export_empty_notes_rejected(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.db")
+    monkeypatch.setattr(notes, "storage", storage)
+    msg = make_message("/export")
+    run(notes.on_export(msg))
+    msg.answer.assert_awaited_once()
+    msg.answer_document.assert_not_awaited()
+
+
+def test_stats_counts_notes(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.db")
+    monkeypatch.setattr(notes, "storage", storage)
+    storage.add(42, "abc")
+    storage.add(42, "de")
+    msg = make_message("/stats")
+    run(notes.on_stats(msg))
+    msg.answer.assert_awaited_once_with("📊 Статистика:\nЗаметок: 2\nСимволов всего: 5")
 
 
 def test_import_without_token_does_not_create_storage(monkeypatch) -> None:

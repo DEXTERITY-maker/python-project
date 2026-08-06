@@ -2,7 +2,7 @@
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import Message
+from aiogram.types import BufferedInputFile, Message
 
 from telekeeper.config import get_settings
 from telekeeper.storage import NotesStorage
@@ -33,6 +33,8 @@ HELP_TEXT = (
     "/edit <номер> <текст> — изменить заметку\n"
     "/del <номер> — удалить заметку по номеру\n"
     "/clear — стереть все заметки\n"
+    "/export — выгрузить все заметки файлом\n"
+    "/stats — статистика по заметкам\n"
     "/help — эта справка\n\n"
     "Любое обычное сообщение тоже сохраняется как заметка."
 )
@@ -148,6 +150,31 @@ async def on_delete(message: Message, command: CommandObject) -> None:
 async def on_clear(message: Message) -> None:
     removed = _get_storage().clear(message.from_user.id)
     await message.answer(f"🧹 Удалено заметок: {removed}.")
+
+
+@router.message(Command("export"))
+async def on_export(message: Message) -> None:
+    """Выгружает все заметки пользователя текстовым файлом."""
+    notes = _get_storage().list(message.from_user.id)
+    if not notes:
+        await message.answer("Заметок пока нет. Добавьте первую: /add <текст>")
+        return
+    text = "Заметки telekeeper\n\n" + "\n".join(
+        f"{i}. {note}" for i, note in enumerate(notes, start=1)
+    )
+    await message.answer_document(
+        BufferedInputFile(text.encode("utf-8"), filename="telekeeper-notes.txt")
+    )
+
+
+@router.message(Command("stats"))
+async def on_stats(message: Message) -> None:
+    """Показывает статистику по заметкам пользователя."""
+    notes = _get_storage().list(message.from_user.id)
+    total_chars = sum(len(note) for note in notes)
+    await message.answer(
+        f"📊 Статистика:\nЗаметок: {len(notes)}\nСимволов всего: {total_chars}"
+    )
 
 
 # Любой непустой текст без команды сохраняется как заметка — только в личке.
