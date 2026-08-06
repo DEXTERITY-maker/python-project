@@ -2,7 +2,14 @@
 
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import BufferedInputFile, Message
+from aiogram.filters.callback_data import CallbackData
+from aiogram.types import (
+    BufferedInputFile,
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
 
 from telekeeper.config import get_settings
 from telekeeper.storage import NotesStorage
@@ -64,21 +71,57 @@ async def on_add(message: Message, command: CommandObject) -> None:
     await message.answer(f"✅ Заметка №{number} сохранена.")
 
 
-def _chunk_lines(lines: list[str], limit: int = 4000) -> list[str]:
-    """Делит строки на куски ≤limit символов (запас под лимит Telegram 4096)."""
-    chunks: list[str] = []
-    current: list[str] = []
-    current_len = 0
-    for line in lines:
-        line_len = len(line) + 1  # перевод строки
-        if current and current_len + line_len > limit:
-            chunks.append("\n".join(current))
-            current, current_len = [], 0
-        current.append(line)
-        current_len += line_len
-    if current:
-        chunks.append("\n".join(current))
-    return chunks
+PAGE_LIMIT = 3800  # запас под лимит Telegram (4096 символов на сообщение)
+
+
+class NotesPage(CallbackData, prefix="notes_page"):
+    """Навигация по страницам /notes: page — 0-based номер страницы."""
+
+    page: int
+
+
+class NotesClose(CallbackData, prefix="notes_close"):
+    """Закрытие сообщения со списком заметок."""
+
+
+def _paginate(notes: list[str], limit: int = PAGE_LIMIT) -> list[tuple[int, int]]:
+    """Делит заметки на страницы по символам; возвращает (start, end) срезы."""
+    pages: list[tuple[int, int]] = []
+    start = 0
+    length = 0
+    for index, note in enumerate(notes):
+        line_len = len(f"{index + 1}. {note}") + 1
+        if index > start and length + line_len > limit:
+            pages.append((start, index))
+            start = index
+            length = 0
+        length += line_len
+    pages.append((start, len(notes)))
+    return pages
+
+
+def _notes_page_text(notes: list[str], start: int, end: int) -> str:
+    lines = [f"{i}. {note}" for i, note in enumerate(notes[start:end], start=start + 1)]
+    return "📋 Ваши заметки:\n\n" + "\n".join(lines)
+
+
+def _notes_keyboard(page: int, total_pages: int) -> InlineKeyboardMarkup:
+    row: list[InlineKeyboardButton] = []
+    if page > 0:
+        row.append(
+            InlineKeyboardButton(text="◀️ Назад", callback_data=NotesPage(page=page - 1).pack())
+        )
+    row.append(InlineKeyboardButton(text=f"{page + 1}/{total_pages}", callback_data="noop"))
+    if page < total_pages - 1:
+        row.append(
+            InlineKeyboardButton(text="Вперёд ▶️", callback_data=NotesPage(page=page + 1).pack())
+        )
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            row,
+            [InlineKeyboardButton(text="✖️ Закрыть", callback_data=NotesClose().pack())],
+        ]
+    )
 
 
 @router.message(Command("notes"))
@@ -87,11 +130,39 @@ async def on_notes(message: Message) -> None:
     if not notes:
         await message.answer("Заметок пока нет. Добавьте первую: /add <текст>")
         return
-    lines = [f"{i}. {note}" for i, note in enumerate(notes, start=1)]
-    chunks = _chunk_lines(lines)
-    await message.answer("📋 Ваши заметки:\n\n" + chunks[0])
-    for chunk in chunks[1:]:
-        await message.answer(chunk)
+    pages = _paginate(notes)
+    await message.answer(
+        _notes_page_text(notes, *pages[0]),
+        reply_markup=_notes_keyboard(0, len(pages)),
+    )
+
+
+@router.callback_query(NotesPage.filter())
+async def on_notes_page(callback: CallbackQuery, callback_data: NotesPage) -> None:
+    notes = _get_storage().list(callback.from_user.id)
+    if not notes:
+        await callback.message.edit_text("Заметок пока нет. Добавьте первую: /add <текст>")
+        await callback.answer()
+        return
+    pages = _paginate(notes)
+    page = min(max(callback_data.page, 0), len(pages) - 1)
+    await callback.message.edit_text(
+        _notes_page_text(notes, *pages[page]),
+        reply_markup=_notes_keyboard(page, len(pages)),
+    )
+    await callback.answer()
+
+
+@router.callback_query(NotesClose.filter())
+async def on_notes_close(callback: CallbackQuery) -> None:
+    await callback.message.delete()
+    await callback.answer()
+
+
+@router.callback_query(F.data == "noop")
+async def on_notes_noop(callback: CallbackQuery) -> None:
+    """Кнопка-счётчик страниц: просто гасит спиннер Telegram."""
+    await callback.answer()
 
 
 @router.message(Command("search"))

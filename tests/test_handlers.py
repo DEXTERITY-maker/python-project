@@ -138,20 +138,61 @@ def test_save_filter_private_plain_text_only() -> None:
     assert not notes.SAVE_TEXT_FILTER.resolve(make_message("просто мысль", chat_type="channel"))
 
 
-def test_notes_long_list_split_into_chunks(tmp_path, monkeypatch) -> None:
-    """Длинный список разбивается на несколько сообщений ≤4000 символов
-    (лимит Telegram — 4096, иначе API вернёт 400)."""
+def make_callback(user_id: int = 42) -> SimpleNamespace:
+    return SimpleNamespace(
+        from_user=SimpleNamespace(id=user_id),
+        message=SimpleNamespace(edit_text=AsyncMock(), delete=AsyncMock()),
+        answer=AsyncMock(),
+    )
+
+
+def test_notes_shows_first_page_with_keyboard(tmp_path, monkeypatch) -> None:
+    """Длинный список: одно сообщение с клавиатурой, текст ≤4096, есть «Вперёд»."""
     storage = NotesStorage(tmp_path / "notes.db")
     monkeypatch.setattr(notes, "storage", storage)
     for i in range(6):
         storage.add(42, f"заметка {i} " + "x" * 900)
     msg = make_message("/notes")
     run(notes.on_notes(msg))
-    answers = [call.args[0] for call in msg.answer.await_args_list]
-    assert len(answers) > 1
-    assert answers[0].startswith("📋 Ваши заметки:\n\n")
-    for text in answers:
-        assert len(text) <= 4000
+    msg.answer.assert_awaited_once()
+    text, kwargs = msg.answer.await_args.args[0], msg.answer.await_args.kwargs
+    assert len(text) <= 4096
+    assert text.startswith("📋 Ваши заметки:\n\n")
+    labels = [btn.text for row in kwargs["reply_markup"].inline_keyboard for btn in row]
+    assert "Вперёд ▶️" in labels
+    assert "1/2" in labels
+
+
+def test_notes_single_page_has_no_navigation(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.db")
+    monkeypatch.setattr(notes, "storage", storage)
+    storage.add(42, "одна заметка")
+    msg = make_message("/notes")
+    run(notes.on_notes(msg))
+    kb = msg.answer.await_args.kwargs["reply_markup"]
+    labels = [btn.text for row in kb.inline_keyboard for btn in row]
+    assert labels == ["1/1", "✖️ Закрыть"]
+
+
+def test_notes_page_navigation_edits_message(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.db")
+    monkeypatch.setattr(notes, "storage", storage)
+    for i in range(6):
+        storage.add(42, f"заметка {i} " + "x" * 900)
+    cb = make_callback()
+    run(notes.on_notes_page(cb, notes.NotesPage(page=1)))
+    cb.message.edit_text.assert_awaited_once()
+    text = cb.message.edit_text.await_args.args[0]
+    assert text.startswith("📋 Ваши заметки:")
+    assert "5. заметка 4" in text
+    cb.answer.assert_awaited_once()
+
+
+def test_notes_close_deletes_message() -> None:
+    cb = make_callback()
+    run(notes.on_notes_close(cb))
+    cb.message.delete.assert_awaited_once()
+    cb.answer.assert_awaited_once()
 
 
 def test_add_too_long_rejected(tmp_path, monkeypatch) -> None:
