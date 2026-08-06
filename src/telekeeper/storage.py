@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ class NotesStorage:
         except sqlite3.DatabaseError:
             logger.warning("Файл хранилища %s повреждён, пересоздаю (копия сохранена)", self.path)
             backup = self.path.with_name(
-                f"{self.path.name}.corrupt-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+                f"{self.path.name}.corrupt-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}"
             )
             self.path.replace(backup)
             conn = sqlite3.connect(self.path, isolation_level=None)
