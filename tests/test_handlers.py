@@ -171,6 +171,16 @@ def test_any_text_too_long_rejected(tmp_path, monkeypatch) -> None:
     msg.answer.assert_awaited_once()
 
 
+def test_edit_too_long_rejected(tmp_path, monkeypatch) -> None:
+    storage = NotesStorage(tmp_path / "notes.db")
+    monkeypatch.setattr(notes, "storage", storage)
+    storage.add(42, "a")
+    msg = make_message("/edit 1")
+    run(notes.on_edit(msg, CommandObject(command="edit", args=f"1 {'x' * (notes.MAX_NOTE_LENGTH + 1)}")))
+    assert storage.list(42) == ["a"]
+    msg.answer.assert_awaited_once()
+
+
 def test_import_without_token_does_not_create_storage(monkeypatch) -> None:
     """Импорт notes.py без BOT_TOKEN не падает: storage создаётся лениво."""
     import importlib

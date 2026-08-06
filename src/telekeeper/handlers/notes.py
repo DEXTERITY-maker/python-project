@@ -121,6 +121,9 @@ async def on_edit(message: Message, command: CommandObject) -> None:
     if not new_text:
         await message.answer("Формат: /edit <номер> <новый текст> (номер из списка /notes)")
         return
+    if len(new_text) > MAX_NOTE_LENGTH:
+        await message.answer(f"⚠️ Слишком длинная заметка — максимум {MAX_NOTE_LENGTH} символов.")
+        return
     if _get_storage().edit(message.from_user.id, index, new_text):
         await message.answer(f"✏️ Заметка №{index} обновлена.")
     else:
