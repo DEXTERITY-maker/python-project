@@ -13,7 +13,7 @@ class Settings:
     """Настройки приложения."""
 
     bot_token: str
-    storage_file: str = "data/notes.json"
+    storage_file: str = "data/notes.db"
 
 
 def get_settings() -> Settings:
@@ -26,5 +26,5 @@ def get_settings() -> Settings:
         )
     return Settings(
         bot_token=token,
-        storage_file=os.getenv("STORAGE_FILE", "data/notes.json"),
+        storage_file=os.getenv("STORAGE_FILE", "data/notes.db"),
     )

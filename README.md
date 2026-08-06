@@ -1,6 +1,6 @@
 # telekeeper 📝
 
-[![Версия](https://img.shields.io/badge/версия-v0.0.7-2ea44f)](https://github.com/DEXTERITY-maker/python-project/releases)
+[![Версия](https://img.shields.io/badge/версия-v0.0.8-2ea44f)](https://github.com/DEXTERITY-maker/python-project/releases)
 
 Telegram-бот-хранитель заметок: сохраняйте мысли, списки и задачи прямо в чате.
 
@@ -19,7 +19,8 @@ Telegram-бот-хранитель заметок: сохраняйте мысл
 - Python 3.10+
 - [aiogram](https://docs.aiogram.dev/) 3.x — асинхронный фреймворк для Telegram Bot API
 - `python-dotenv` — конфигурация через переменные окружения
-- Хранилище: JSON-файл (`data/notes.json`), легко заменяется на SQLite/БД
+- Хранилище: SQLite (`data/notes.db`) — встроенный модуль `sqlite3`, без дополнительных
+  зависимостей; заметки из JSON-версий (≤ v0.0.7) переносятся автоматически
 
 ## Быстрый старт
 
@@ -50,7 +51,7 @@ Telegram-бот-хранитель заметок: сохраняйте мысл
 src/telekeeper/
 ├── bot.py          # точка входа, поллинг
 ├── config.py       # настройки из окружения (.env)
-├── storage.py      # JSON-хранилище заметок
+├── storage.py      # SQLite-хранилище заметок
 └── handlers/
     └── notes.py    # команды бота
 tests/              # тесты хранилища
@@ -61,6 +62,12 @@ tests/              # тесты хранилища
 ```bash
 pytest
 ```
+
+## Что нового в v0.0.8
+
+- 🔄 Хранилище переведено с JSON на SQLite (`data/notes.db`, встроенный `sqlite3`)
+- Существующие заметки из JSON переносятся автоматически при первом запуске
+- Повреждённый файл базы не роняет бота: пересоздаётся, повреждённая копия сохраняется
 
 ## Что нового в v0.0.7
 

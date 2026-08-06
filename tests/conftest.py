@@ -8,5 +8,5 @@ import tempfile
 os.environ.setdefault("BOT_TOKEN", "test-token")
 os.environ.setdefault(
     "STORAGE_FILE",
-    os.path.join(tempfile.gettempdir(), "telekeeper-pytest-notes.json"),
+    os.path.join(tempfile.gettempdir(), "telekeeper-pytest-notes.db"),
 )
