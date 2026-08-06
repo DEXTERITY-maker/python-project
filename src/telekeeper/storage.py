@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import json
+import logging
+import os
+import tempfile
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 class NotesStorage:
@@ -19,12 +24,26 @@ class NotesStorage:
     def _load(self) -> dict[str, list[str]]:
         if not self.path.exists():
             return {}
-        with self.path.open(encoding="utf-8") as fh:
-            return json.load(fh)
+        try:
+            with self.path.open(encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            logger.warning("Файл хранилища %s повреждён, начинаю с пустого состояния", self.path)
+            return {}
 
     def _save(self, data: dict[str, list[str]]) -> None:
-        with self.path.open("w", encoding="utf-8") as fh:
-            json.dump(data, fh, ensure_ascii=False, indent=2)
+        """Атомарная запись: временный файл + переименование."""
+        fd, tmp_path = tempfile.mkstemp(dir=self.path.parent, prefix=self.path.name, suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, ensure_ascii=False, indent=2)
+            os.replace(tmp_path, self.path)
+        except BaseException:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
 
     def add(self, user_id: int, text: str) -> int:
         """Добавляет заметку и возвращает её номер (1-based)."""

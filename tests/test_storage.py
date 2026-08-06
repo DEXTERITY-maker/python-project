@@ -35,3 +35,12 @@ def test_clear(tmp_path: Path) -> None:
     storage.add(42, "b")
     assert storage.clear(42) == 2
     assert storage.list(42) == []
+
+
+def test_corrupt_file_does_not_crash(tmp_path: Path) -> None:
+    path = tmp_path / "notes.json"
+    path.write_text("{битый json", encoding="utf-8")
+    storage = NotesStorage(path)
+    assert storage.list(42) == []
+    assert storage.add(42, "новое") == 1
+    assert storage.list(42) == ["новое"]

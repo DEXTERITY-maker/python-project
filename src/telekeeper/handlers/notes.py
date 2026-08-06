@@ -1,7 +1,7 @@
 """Обработчики команд бота-хранителя заметок."""
 
 from aiogram import F, Router
-from aiogram.filters import Command, CommandStart
+from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import Message
 
 from telekeeper.config import get_settings
@@ -34,8 +34,8 @@ async def on_help(message: Message) -> None:
 
 
 @router.message(Command("add"))
-async def on_add(message: Message) -> None:
-    text = message.text.removeprefix("/add").strip()
+async def on_add(message: Message, command: CommandObject) -> None:
+    text = (command.args or "").strip()
     if not text:
         await message.answer("Пустая заметка. Формат: /add <текст>")
         return
@@ -54,8 +54,8 @@ async def on_notes(message: Message) -> None:
 
 
 @router.message(Command("del"))
-async def on_delete(message: Message) -> None:
-    raw = message.text.removeprefix("/del").strip()
+async def on_delete(message: Message, command: CommandObject) -> None:
+    raw = (command.args or "").strip()
     try:
         index = int(raw)
     except ValueError:
@@ -73,7 +73,11 @@ async def on_clear(message: Message) -> None:
     await message.answer(f"🧹 Удалено заметок: {removed}.")
 
 
-@router.message(F.text)
+# Любой непустой текст без команды сохраняется как заметка.
+SAVE_TEXT_FILTER = F.text.strip() & ~F.text.startswith("/")
+
+
+@router.message(SAVE_TEXT_FILTER)
 async def on_any_text(message: Message) -> None:
     """Любой текст без команды сохраняется как заметка."""
     number = storage.add(message.from_user.id, message.text)
