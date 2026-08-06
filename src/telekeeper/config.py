@@ -14,6 +14,7 @@ class Settings:
 
     bot_token: str
     storage_file: str = "data/notes.db"
+    log_level: str = "INFO"
 
 
 def get_settings() -> Settings:
@@ -27,4 +28,5 @@ def get_settings() -> Settings:
     return Settings(
         bot_token=token,
         storage_file=os.getenv("STORAGE_FILE", "data/notes.db"),
+        log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
     )

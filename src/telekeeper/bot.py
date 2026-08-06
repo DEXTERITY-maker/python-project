@@ -8,12 +8,21 @@ from aiogram import Bot, Dispatcher
 from telekeeper.config import get_settings
 from telekeeper.handlers.notes import router
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+_LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+
+
+def _configure_logging(level: str) -> None:
+    """Настраивает корневой логгер; неизвестный уровень → INFO."""
+    numeric = getattr(logging, level.upper(), None)
+    if not isinstance(numeric, int):
+        numeric = logging.INFO
+    logging.basicConfig(level=numeric, format=_LOG_FORMAT, force=True)
 
 
 async def run() -> None:
     """Подключает бота к Telegram и запускает приём сообщений."""
     settings = get_settings()
+    _configure_logging(settings.log_level)
     bot = Bot(token=settings.bot_token)
     dp = Dispatcher()
     dp.include_router(router)
