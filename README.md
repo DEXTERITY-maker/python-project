@@ -1,6 +1,6 @@
 # telekeeper 📝
 
-[![Версия](https://img.shields.io/badge/версия-v0.0.10-2ea44f)](https://github.com/DEXTERITY-maker/python-project/releases)
+[![Версия](https://img.shields.io/badge/версия-v0.0.11-2ea44f)](https://github.com/DEXTERITY-maker/python-project/releases)
 
 Telegram-бот-хранитель заметок: сохраняйте мысли, списки и задачи прямо в чате.
 
@@ -54,7 +54,7 @@ src/telekeeper/
 ├── storage.py      # SQLite-хранилище заметок
 └── handlers/
     └── notes.py    # команды бота
-tests/              # тесты хранилища
+tests/              # тесты хранилища и обработчиков
 ```
 
 ## Тесты
@@ -62,6 +62,11 @@ tests/              # тесты хранилища
 ```bash
 pytest
 ```
+
+## Что нового в v0.0.11
+
+- 🐛 `/edit` больше не обходит лимит длины заметки: замена текста длиннее
+  2000 символов отклоняется с понятным ответом
 
 ## Что нового в v0.0.10
 
